@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FX calculator</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FX">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon-v4.png">
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1a1a1a;--mut:#6b6b66;--br:#dcdcd6;--ac:#1d5fd1;--act:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161616;--card:#222;--tx:#f0f0ee;--mut:#9a9a94;--br:#3a3a38;--ac:#6ea2ff;--act:#10131a}}
+:root[data-theme="dark"]{--bg:#161616;--card:#222;--tx:#f0f0ee;--mut:#9a9a94;--br:#3a3a38;--ac:#6ea2ff;--act:#10131a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg button{padding:10px 6px;border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:10px;font-size:14px}
+.seg button.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 4px}
+.f{margin-bottom:10px}
+input,select{width:100%;padding:12px;font-size:18px;border:1px solid var(--br);border-radius:10px;background:var(--card);color:var(--tx)}
+select.sm{font-size:15px}
+.mw{display:flex;gap:6px}.mw button{padding:0 14px;font-size:18px;border:1px solid var(--br);border-radius:10px;background:var(--card);color:var(--tx)}
+.res{background:var(--card);border:1px solid var(--br);border-radius:12px;padding:14px;margin-top:6px}
+#out{font-size:20px;font-weight:600;word-break:break-word;font-variant-numeric:tabular-nums}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btns button{padding:12px 6px;font-size:15px;border:0;border-radius:10px;background:var(--ac);color:var(--act)}
+.btns button.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.err{color:var(--mut);font-size:14px}
+.rs{font-size:12px;color:var(--mut);margin-top:4px;min-height:16px}
+.mw button:disabled{opacity:.5}
+.bk{margin:0 0 10px}.bt{font-size:12px;color:var(--mut);margin:6px 0 3px}
+.br{display:flex;justify-content:space-between;padding:3px 8px;border-radius:4px;margin-bottom:2px;font-size:13px;font-variant-numeric:tabular-nums;border-left:3px solid transparent}
+.br.as{background:rgba(214,69,90,.14)}.br.as span:first-child{color:#d6455a}
+.br.bd{background:rgba(31,157,98,.14)}.br.bd span:first-child{color:#1f9d62}
+.br.us{border-left-color:var(--ac);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>FX calculator</h1>
+<div class="seg">
+<button id="m1" class="on">Amount in source</button>
+<button id="m2">Amount in target</button>
+</div>
+<div class="seg">
+<button id="o1" class="on">Multiply ( * )</button>
+<button id="o2">Divide ( / )</button>
+</div>
+<div class="seg">
+<button id="k1" class="on">Rate: order book</button>
+<button id="k2">Rate: market</button>
+</div>
+<div class="row">
+<div class="f"><label>Source currency</label><select id="from"></select></div>
+<div class="f"><label>Target currency</label><select id="to"></select></div>
+</div>
+<div class="f"><label id="alab">Amount in EUR</label><input id="amt" inputmode="decimal" placeholder="0"></div>
+<div class="row">
+<div class="f"><label>Rate</label><div class="mw"><input id="rate" inputmode="decimal" placeholder="1"><button id="gr" type="button" title="Kraken rate">↻</button></div></div>
+<div class="f"><label>Margin, % (signed)</label><div class="mw"><input id="mar" inputmode="decimal" placeholder="0"><button id="sg" type="button">+/−</button></div></div>
+</div>
+<div id="rs" class="rs"></div>
+<div id="bk" class="bk"></div>
+<div class="row">
+<div class="f"><label>Fee (signed)</label><div class="mw"><input id="fee" inputmode="decimal" placeholder="0"><button id="sf" type="button">+/−</button></div></div>
+<div class="f"><label>Fee type</label><select id="ft" class="sm"><option value="p">% of amount</option><option value="a">Fixed amount</option></select></div>
+</div>
+<div class="f"><label>Apply fee to</label><select id="fp" class="sm"><option value="o">To the result (after conversion)</option><option value="i">To the entered amount</option></select></div>
+<div class="res"><div id="out" class="err">Enter amount</div>
+<div class="btns"><button id="cp">Copy</button><button id="cs" class="alt">Amount only</button></div></div>
+</main>
+<script>
+var CUR=['USD','EUR','GBP','USDT','USDC'];
+var mode=1,op=1,want=null,$=function(i){return document.getElementById(i)};
+function num(s){s=String(s).replace(/\s/g,'').replace(',','.').replace('−','-');if(s===''||s==='-'||s==='+')return NaN;return Number(s)}
+function numA(s){s=String(s).replace(/[\s,]/g,'').replace('−','-');if(s===''||s==='-'||s==='+')return NaN;return Number(s)}
+function fmt(n,min){return n.toLocaleString('en-US',{minimumFractionDigits:min,maximumFractionDigits:2})}
+function blank(id){return $(id).value.trim()===''}
+function fill(){['from','to'].forEach(function(id){var e=$(id);var o0=document.createElement('option');o0.value='';o0.textContent='Select';e.appendChild(o0);CUR.forEach(function(c){var o=document.createElement('option');o.value=o.textContent=c;e.appendChild(o)})});$('from').value='';$('to').value=''}
+function pick(id,v,d){$(id).value=CUR.indexOf(v)>-1?v:d}
+function save(){try{localStorage.setItem('fx',JSON.stringify({o:op,ft:$('ft').value,fp:$('fp').value,k:kmode}))}catch(e){}}
+function load(){$('mar').value='-0.2';try{var s=JSON.parse(localStorage.getItem('fx')||'null');if(s){op=s.o===2?2:1;if(s.ft==='a'||s.ft==='p')$('ft').value=s.ft;if(s.fp==='i'||s.fp==='o')$('fp').value=s.fp;kmode=s.k==='m'?'m':'b'}}catch(e){}}
+function bad(){var o=$('out');o.className='err';o.textContent='Enter amount';want=null}
+function calc(){
+var f=($('from').value||'').trim().toUpperCase(),t=($('to').value||'').trim().toUpperCase();
+var cc=mode===1?f:t;$('alab').textContent='Amount'+(cc?' in '+cc:'');
+$('k1').className=kmode==='b'?'on':'';$('k2').className=kmode==='m'?'on':'';$('o1').className=op===1?'on':'';$('o2').className=op===2?'on':'';
+var a=numA($('amt').value),r=blank('rate')?1:num($('rate').value),rr=$('rate').value.trim().replace(/\s/g,'').replace(',','.'),m=blank('mar')?0:num($('mar').value),v=blank('fee')?0:num($('fee').value);
+if(isNaN(a)||isNaN(r)||isNaN(m)||isNaN(v)||r<=0){bad();return}
+var pct=$('ft').value==='p',inn=$('fp').value==='i',k=1+v/100,adj=r*(1+m/100);
+if(adj<=0||(pct&&k<=0)){bad();return}
+function cv(x){return op===1?x*adj:x/adj}
+function iv(x){return op===1?x/adj:x*adj}
+function fa(x){return pct?x*k:x+v}
+function fi(x){return pct?x/k:x-v}
+var src,tgt;
+if(mode===1){src=a;tgt=inn?cv(fa(a)):fa(cv(a))}
+else{tgt=a;src=inn?fi(iv(a)):iv(fi(a))}
+var ms=m===0?'':(m>0?'+':'-')+Math.abs(m)+'%';
+var fs=v===0?'':(v>0?'+':'-')+Math.abs(v)+(pct?'%':'');
+var ss=fmt(src,0),left=(inn&&fs)?'('+ss+fs+')':ss;
+var sh=m!==0||(!blank('rate')&&r!==1),s;
+if(sh)s=left+(op===1?'*':'/')+'('+(blank('rate')?'1':rr)+ms+')'+(inn?'':fs)+'='+fmt(tgt,2)+(t?' '+t:'');
+else s=ss+fs+'='+fmt(tgt,2)+(t?' '+t:'');
+var o=$('out');o.className='';o.textContent=s;
+want=mode===1?tgt:src;
+save()}
+function setMode(n){mode=n;$('m1').className=n===1?'on':'';$('m2').className=n===2?'on':'';calc()}
+function setOp(n){op=n;calc()}
+$('m1').onclick=function(){setMode(1)};$('m2').onclick=function(){setMode(2)};
+$('o1').onclick=function(){setOp(1)};$('o2').onclick=function(){setOp(2)};
+['from','to','ft','fp'].forEach(function(i){$(i).addEventListener('change',calc)});
+['amt','rate','mar','fee'].forEach(function(i){$(i).addEventListener('input',calc)});
+function copyText(tx,done){
+function fb(){var ta=document.createElement('textarea');ta.value=tx;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done(ok)}
+try{navigator.clipboard.writeText(tx).then(function(){done(true)},fb)}catch(e){fb()}}
+function flash(btn,label,ok){btn.textContent=ok?'Copied':'Failed';setTimeout(function(){btn.textContent=label},1500)}
+$('cp').onclick=function(){var b=this;if(want===null)return;copyText($('out').textContent,function(ok){flash(b,'Copy',ok)})};
+$('cs').onclick=function(){var b=this;if(want===null)return;copyText(want.toFixed(2),function(ok){flash(b,'Amount only',ok)})};
+function sign(id){var v=$(id).value.trim();if(v.charAt(0)==='-')v=v.slice(1);else if(v.charAt(0)==='+')v='-'+v.slice(1);else v='-'+v;$(id).value=v;calc()}
+$('sg').onclick=function(){sign('mar')};
+$('sf').onclick=function(){sign('fee')};
+var ord=['amt','rate','mar','fee'];
+ord.forEach(function(id,i){var e=$(id);e.enterKeyHint=i<ord.length-1?'next':'done';e.addEventListener('focus',function(){try{e.select()}catch(x){}});e.addEventListener('keydown',function(k){if(k.key==='Enter'){k.preventDefault();if(i<ord.length-1)$(ord[i+1]).focus();else e.blur()}})});
+
+var KR=null,auto=false,seq=0,tmr=null,kmode='b';
+function jget(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function krPairs(){
+if(KR)return Promise.resolve(KR);
+return jget('https://api.kraken.com/0/public/AssetPairs').then(function(d){
+if(d.error&&d.error.length)throw new Error(d.error.join());
+var m={};for(var k in d.result){var p=d.result[k];if(p.wsname&&!/\.d$/.test(k))m[p.wsname]=k}
+KR=m;return m})}
+// order book of pair a/b (or b/a): selling a for b hits bids of the direct pair or asks of the inverse one
+function kbook(a,b){
+return krPairs().then(function(m){
+var k=m[a+'/'+b],inv=false;
+if(!k){k=m[b+'/'+a];inv=true}
+if(!k)return null;
+return jget('https://api.kraken.com/0/public/Depth?pair='+k+'&count=500').then(function(d){
+if(d.error&&d.error.length)throw new Error(d.error.join());
+var o=d.result[Object.keys(d.result)[0]],L=inv?o.asks:o.bids;
+if(!L||!L.length)throw new Error('bad');
+return{inv:inv,L:L,asks:o.asks,bids:o.bids,name:inv?b+'/'+a:a+'/'+b}})})}
+// walk the book for volume amt (in base currency if inBase, otherwise in quote)
+function walk(L,amt,inBase){
+var rem=amt,base=0,quote=0,i,p,v,t;
+for(i=0;i<L.length&&rem>amt*1e-12;i++){
+p=parseFloat(L[i][0]);v=parseFloat(L[i][1]);
+if(inBase){t=Math.min(v,rem);base+=t;quote+=t*p;rem-=t}
+else{t=Math.min(v*p,rem);quote+=t;base+=t/p;rem-=t}}
+if(rem>amt*1e-9)throw new Error('depth');
+return{base:base,quote:quote}}
+// known: 'src' - amt is in the sold currency a, 'tgt' - amt is in the received currency b
+function leg(a,b,amt,known){
+if(a===b)return Promise.resolve({src:amt,tgt:amt,best:1,bk:null});
+return kbook(a,b).then(function(bk){
+if(!bk)return null;
+var sb=!bk.inv,w=walk(bk.L,amt,known==='src'?sb:!sb),p0=parseFloat(bk.L[0][0]);
+return{src:sb?w.base:w.quote,tgt:sb?w.quote:w.base,best:bk.inv?1/p0:p0,bk:{name:bk.name,asks:bk.asks,bids:bk.bids,used:bk.inv?'a':'b'}}})}
+function np(){throw new Error('nopair')}
+function bks(){var r=[],i;for(i=0;i<arguments.length;i++)if(arguments[i]&&arguments[i].bk)r.push(arguments[i].bk);return r}
+function krRate(a,b,amt,known){
+if(a===b)return Promise.resolve({v:1,best:1,via:false,bks:[]});
+return leg(a,b,amt,known).then(function(x){
+if(x)return{v:x.tgt/x.src,best:x.best,via:false,bks:bks(x)};
+if(known==='src')return leg(a,'USD',amt,'src').then(function(l1){
+if(!l1)np();
+return leg('USD',b,l1.tgt,'src').then(function(l2){if(!l2)np();return{v:l2.tgt/l1.src,best:l1.best*l2.best,via:true,bks:bks(l1,l2)}})});
+return leg('USD',b,amt,'tgt').then(function(l2){
+if(!l2)np();
+return leg(a,'USD',l2.src,'tgt').then(function(l1){if(!l1)np();return{v:l2.tgt/l1.src,best:l1.best*l2.best,via:true,bks:bks(l1,l2)}})})})}
+function p2(n){return(n<10?'0':'')+n}
+function q2(x){return parseFloat(x).toLocaleString('en-US',{maximumFractionDigits:2})}
+function drawBook(list){
+var box=$('bk');box.textContent='';
+list.forEach(function(k){
+var t=document.createElement('div');t.className='bt';t.textContent='Order book · '+k.name;box.appendChild(t);
+var rows=k.asks.slice(0,2).reverse().map(function(r){return{c:'as',u:k.used==='a',r:r}}).concat(k.bids.slice(0,2).map(function(r){return{c:'bd',u:k.used==='b',r:r}}));
+rows.forEach(function(x){
+var d=document.createElement('div');d.className='br '+x.c+(x.u?' us':'');
+var p=document.createElement('span'),q=document.createElement('span');
+p.textContent=x.r[0];q.textContent=q2(x.r[1]);d.appendChild(p);d.appendChild(q);box.appendChild(d)})})}
+function getRate(){
+var f=$('from').value,t=$('to').value,b=$('gr'),st=$('rs'),a=numA($('amt').value),mk=kmode==='m',noAmt=mk||isNaN(a)||a<=0,known=(mode===1||noAmt)?'src':'tgt',n=++seq;
+if(!f||!t){st.textContent='Select source and target currencies.';return}
+b.disabled=true;st.textContent='Loading Kraken order book…';
+krRate(f,t,noAmt?1e-6:a,known).then(function(r){
+if(n!==seq)return;
+var x=r.v,d=new Date(),dc=(f==='USD'||t==='USD')?5:4,vc=known==='src'?f:t;
+$('rate').value=x.toFixed(dc);auto=true;
+var s='1 '+f+' = '+r.v.toFixed(dc)+' '+t+' · '+p2(d.getHours())+':'+p2(d.getMinutes())+' · Kraken, sell';
+if(mk)s+=' · market (best price)';
+else if(noAmt)s+=' (best price, no amount entered)';
+else{var sl=(r.best-r.v)/r.best*100;s+=' by order book for '+fmt(a,2)+' '+vc+' · best price '+r.best.toFixed(dc)+', slippage '+sl.toFixed(3)+'%'}
+if(r.via)s+=', via USD';
+st.textContent=s;if(mk)$('bk').textContent='';else drawBook(r.bks);calc()
+}).catch(function(e){
+if(n!==seq)return;
+var m=e&&e.message;
+st.textContent=m==='nopair'?'Kraken has no such pair. Enter the rate manually.':m==='depth'?'Amount exceeds Kraken order book depth (500 levels). Enter the rate manually.':'Could not get the Kraken rate. Enter it manually.'
+}).then(function(){if(n===seq)b.disabled=false})}
+$('gr').onclick=getRate;
+function later(){if(auto){clearTimeout(tmr);tmr=setTimeout(getRate,700)}}
+$('amt').addEventListener('input',later);
+$('rate').addEventListener('input',function(){auto=false;clearTimeout(tmr)});
+['from','to'].forEach(function(i){$(i).addEventListener('change',function(){auto=false;clearTimeout(tmr);$('rs').textContent='';$('bk').textContent=''})});
+$('m1').addEventListener('click',later);$('m2').addEventListener('click',later);
+function setK(k){kmode=k;if(k==='m')$('bk').textContent='';calc();later()}
+$('k1').onclick=function(){setK('b')};$('k2').onclick=function(){setK('m')};
+fill();load();calc();
+$('amt').focus();
+</script>
+</body>
+</html>
